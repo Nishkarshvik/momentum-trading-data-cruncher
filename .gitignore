@@ -1,0 +1,26 @@
+# Byte-compiled / caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+
+# Environments
+.venv/
+venv/
+env/
+.env
+
+# Generated screener data & reports
+output/
+reports/
+data/*.csv
+data/*.xlsx
+*.xlsx
+*.csv
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/
