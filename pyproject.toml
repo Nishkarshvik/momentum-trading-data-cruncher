@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "momentum-trading-data-cruncher"
+version = "0.1.0"
+description = "Mark Minervini SEPA & 8-Point Trend Template stock screener, Screener.in fundamental analyzer, risk-managed trade planner, and interactive dashboard for NSE India."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi>=0.110.0",
+    "uvicorn[standard]>=0.27.0",
+    "pandas>=2.0.0",
+    "numpy>=1.24.0",
+    "openpyxl>=3.1.0",
+    "requests>=2.31.0",
+    "pydantic>=2.0.0",
+    "typer>=0.12.0",
+    "rich>=13.7.0",
+]
+
+[project.scripts]
+cruncher = "momentum_cruncher.cli:app"
+
+[tool.setuptools.packages.find]
+include = ["momentum_cruncher*"]
+
+[tool.setuptools.package-data]
+momentum_cruncher = ["static/*"]

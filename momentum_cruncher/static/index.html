@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Momentum Trading Data Cruncher — Minervini NSE SEPA</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge">SEPA</div>
+        <div>
+          <h1>Momentum Trading Data Cruncher</h1>
+          <p class="subtitle">Mark Minervini 8-Point Trend Template · Screener.in Acceleration · NSE Risk Planner</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <select id="runSelect" class="select-input" title="Select saved scan run"></select>
+        <button id="exportExcelBtn" class="btn btn-secondary" disabled>Export 6-Tab Excel</button>
+        <button id="exportCsvBtn" class="btn btn-secondary" disabled>Export CSV</button>
+        <button id="toggleConfigBtn" class="btn btn-primary">New NSE Scan</button>
+      </div>
+    </header>
+
+    <section id="scanConfigPanel" class="card config-panel hidden">
+      <div class="config-grid">
+        <label class="field">
+          <span>Min Market Cap (₹ Cr)</span>
+          <input type="number" id="cfgMinMcap" value="2500" min="100" step="100" />
+        </label>
+        <label class="field">
+          <span>Portfolio Capital (₹)</span>
+          <input type="number" id="cfgCapital" value="1000000" min="10000" step="50000" />
+        </label>
+        <label class="field">
+          <span>Max Risk / Trade (%)</span>
+          <input type="number" id="cfgRiskPct" value="1.0" min="0.1" max="10" step="0.1" />
+        </label>
+        <label class="field">
+          <span>Max Position Cap (%)</span>
+          <input type="number" id="cfgMaxPosPct" value="20" min="1" max="100" step="1" />
+        </label>
+        <label class="field">
+          <span>Min TT Score</span>
+          <select id="cfgMinTT">
+            <option value="7" selected>7 / 8 (Minervini Flexible)</option>
+            <option value="8">8 / 8 (Strict)</option>
+            <option value="6">6 / 8 (Include Early)</option>
+          </select>
+        </label>
+        <label class="field checkbox-field">
+          <input type="checkbox" id="cfgScreener" checked />
+          <span>Enrich via Screener.in (Q-2→Q0, OPM, FII/DII)</span>
+        </label>
+      </div>
+      <div class="config-actions">
+        <button id="launchScanBtn" class="btn btn-accent">Launch Live NSE Scan</button>
+      </div>
+    </section>
+
+    <section id="scanProgressBar" class="card progress-card hidden">
+      <div class="progress-header">
+        <span id="progressStage" class="badge badge-info">RUNNING</span>
+        <span id="progressMsg">Initializing scan...</span>
+        <span id="progressPct" class="mono">0%</span>
+      </div>
+      <div class="progress-track">
+        <div id="progressFill" class="progress-fill" style="width: 0%"></div>
+      </div>
+    </section>
+
+    <section class="kpi-grid" id="kpiGrid">
+      <div class="card kpi-card">
+        <span class="kpi-label">Qualified Leaders</span>
+        <strong class="kpi-value" id="kpiQualified">—</strong>
+        <span class="kpi-sub" id="kpiFocusSub">Run a scan to load NSE data</span>
+      </div>
+      <div class="card kpi-card">
+        <span class="kpi-label">Avg 6M RS vs Nifty 50</span>
+        <strong class="kpi-value" id="kpiAvgRs">—</strong>
+        <span class="kpi-sub" id="kpiBenchSub">Nifty 50: —</span>
+      </div>
+      <div class="card kpi-card">
+        <span class="kpi-label">VCP Tight Pivots</span>
+        <strong class="kpi-value" id="kpiVcp">—</strong>
+        <span class="kpi-sub" id="kpiR10Sub">10D Range ≤15% &amp; Vol &lt;0.85x</span>
+      </div>
+      <div class="card kpi-card">
+        <span class="kpi-label">Near-Miss Watchlist</span>
+        <strong class="kpi-value" id="kpiNearMiss">—</strong>
+        <span class="kpi-sub" id="kpiUniverseSub">NSE Universe: —</span>
+      </div>
+    </section>
+
+    <nav class="tab-bar">
+      <button class="tab-btn active" data-tab="qualified">Qualified Leaders</button>
+      <button class="tab-btn" data-tab="focus">Focus Themes (AI / Semicon / Defense)</button>
+      <button class="tab-btn" data-tab="nearmiss">Near-Miss Watchlist</button>
+      <button class="tab-btn" data-tab="simulator">Risk &amp; Position Calculator</button>
+    </nav>
+
+    <section id="tableSection" class="card table-card">
+      <div class="filter-bar">
+        <input type="text" id="searchInput" class="search-input" placeholder="Search ticker, company, or theme..." />
+        <select id="capTierFilter" class="select-input">
+          <option value="ALL">All Cap Tiers</option>
+        </select>
+        <select id="gradeFilter" class="select-input">
+          <option value="ALL">All SEPA Grades</option>
+          <option value="Strict Core">Strict Core</option>
+          <option value="Flexible Core">Flexible Core</option>
+          <option value="Hyper-Quarter">Hyper-Quarter</option>
+        </select>
+        <label class="toggle-chip">
+          <input type="checkbox" id="vcpOnlyFilter" />
+          <span>VCP Tight Only</span>
+        </label>
+        <span id="rowCountBadge" class="row-count mono">0 stocks</span>
+      </div>
+
+      <div class="table-wrap">
+        <table id="stocksTable">
+          <thead>
+            <tr>
+              <th data-sort="ticker">Ticker</th>
+              <th data-sort="cap_tier">Cap Tier / Theme</th>
+              <th data-sort="mcap_cr" class="num">Mcap (Cr)</th>
+              <th data-sort="price" class="num">CMP (₹)</th>
+              <th data-sort="pct_from_52h" class="num">% 52H</th>
+              <th data-sort="rs6m" class="num">RS 6M</th>
+              <th data-sort="tt_score" class="num">TT</th>
+              <th data-sort="r10_pct" class="num">10D Rng</th>
+              <th data-sort="vol_ratio" class="num">Vol 5/50</th>
+              <th data-sort="q0_sales" class="num">Q0 Sales</th>
+              <th data-sort="q0_eps" class="num">Q0 EPS</th>
+              <th data-sort="opm_bps" class="num">OPM bps</th>
+              <th data-sort="sepa_grade">Grade / Setup</th>
+              <th data-sort="recommended_shares" class="num">Rec Shares</th>
+              <th data-sort="stop_pct" class="num">Stop %</th>
+            </tr>
+          </thead>
+          <tbody id="stocksBody">
+            <tr><td colspan="15" class="empty-cell">No scan loaded yet. Click <strong>New NSE Scan</strong> to scan live NSE stocks, or run <code>cruncher scan</code> from the CLI.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="simulatorSection" class="card sim-card hidden">
+      <div class="sim-header">
+        <h2>Minervini Risk &amp; Position Size Simulator</h2>
+        <p class="subtitle">Capped by both portfolio risk per trade and maximum single-position weight</p>
+      </div>
+      <div class="sim-grid">
+        <div class="sim-inputs">
+          <label class="field"><span>Portfolio Capital (₹)</span><input type="number" id="simCapital" value="1000000" step="50000" /></label>
+          <label class="field"><span>Max Risk / Trade (%)</span><input type="number" id="simRiskPct" value="1.0" step="0.1" /></label>
+          <label class="field"><span>Max Position Cap (%)</span><input type="number" id="simCapPct" value="20" step="1" /></label>
+          <label class="field"><span>Entry Pivot Price (₹)</span><input type="number" id="simEntry" value="1000" step="1" /></label>
+          <label class="field"><span>Stop-Loss Price (₹)</span><input type="number" id="simStop" value="935" step="1" /></label>
+          <button id="simRunBtn" class="btn btn-accent">Recalculate Plan</button>
+        </div>
+        <div class="sim-results" id="simResults"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Deep-dive drawer -->
+  <div id="detailModal" class="modal-backdrop hidden">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div>
+          <div class="modal-title-row">
+            <h2 id="modalTicker">—</h2>
+            <span id="modalGradeBadge" class="badge">—</span>
+            <span id="modalSetupBadge" class="badge badge-info">—</span>
+          </div>
+          <p id="modalCompany" class="subtitle">—</p>
+        </div>
+        <button id="closeModalBtn" class="btn btn-secondary">Close</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="chart-card card">
+          <div class="chart-legend">
+            <span class="leg-item"><i class="dot dot-price"></i>Close</span>
+            <span class="leg-item"><i class="dot dot-sma50"></i>50-DMA</span>
+            <span class="leg-item"><i class="dot dot-sma150"></i>150-DMA</span>
+            <span class="leg-item"><i class="dot dot-sma200"></i>200-DMA</span>
+            <span class="leg-item"><i class="dot dot-entry"></i>Entry Pivot</span>
+            <span class="leg-item"><i class="dot dot-stop"></i>Stop-Loss</span>
+            <span id="chartHoverInfo" class="mono hover-readout">Hover chart to inspect daily OHLC &amp; DMAs</span>
+          </div>
+          <div id="chartContainer" class="chart-container">Loading Yahoo Finance chart...</div>
+        </div>
+
+        <div class="detail-columns">
+          <div class="card detail-box">
+            <h3>8-Point Trend Template (TT1–TT8)</h3>
+            <div id="ttChecklist" class="tt-grid"></div>
+          </div>
+
+          <div class="card detail-box">
+            <h3>Quarterly Acceleration &amp; Margins</h3>
+            <div id="fundamentalsGrid" class="kv-grid"></div>
+          </div>
+
+          <div class="card detail-box">
+            <h3>Trade Plan &amp; Position Sizing</h3>
+            <div id="tradePlanGrid" class="kv-grid"></div>
+            <button id="loadToSimBtn" class="btn btn-primary btn-sm" style="margin-top: 10px;">Open in Simulator</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

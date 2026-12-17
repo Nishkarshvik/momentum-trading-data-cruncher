@@ -13,12 +13,12 @@ env/
 .env
 
 # Generated screener data & reports
+data/
 output/
 reports/
-data/*.csv
-data/*.xlsx
 *.xlsx
 *.csv
+*.db
 
 # OS / IDE
 .DS_Store
